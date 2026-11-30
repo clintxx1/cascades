@@ -21,13 +21,52 @@ import { toast } from "@/components/ui/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
+import Script from "next/script";
 import { InquirySchema as FormSchema } from "@/lib/inquiry";
+
+// The parts of Cloudflare Turnstile's browser API this form uses.
+declare global {
+  interface Window {
+    turnstile?: {
+      render(el: HTMLElement, options: Record<string, unknown>): string;
+      getResponse(widgetId: string): string | undefined;
+      reset(widgetId: string): void;
+      remove(widgetId: string): void;
+    };
+  }
+}
 
 export default function InquiryForm() {
   const [loading, setLoading] = useState<boolean>(false);
   const honeypotRef = useRef<HTMLInputElement>(null);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string>();
+  // Turnstile checks visitors in the background; the checkbox only shows if Cloudflare asks for a click.
+  const [showTurnstile, setShowTurnstile] = useState(false);
+
+  // No-op until the script has loaded and only renders once per mount.
+  const renderTurnstile = useCallback(() => {
+    if (!window.turnstile || !turnstileRef.current || widgetId.current) return;
+    widgetId.current = window.turnstile.render(turnstileRef.current, {
+      sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+      appearance: "interaction-only",
+      "before-interactive-callback": () => setShowTurnstile(true),
+      "after-interactive-callback": () => setShowTurnstile(false),
+    });
+  }, []);
+
+  // <Script onReady> fires only once per component instance, so remounts (React Strict Mode in dev,
+  // client-side navigation back to /contact) re-render the widget from here.
+  useEffect(() => {
+    renderTurnstile();
+    return () => {
+      if (widgetId.current) window.turnstile?.remove(widgetId.current);
+      widgetId.current = undefined;
+    };
+  }, [renderTurnstile]);
+
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -41,6 +80,18 @@ export default function InquiryForm() {
   });
 
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
+    const turnstileToken =
+      widgetId.current && window.turnstile?.getResponse(widgetId.current);
+    if (!turnstileToken) {
+      toast({
+        variant: "destructive",
+        title: "Contact Form",
+        description:
+          "Please wait a moment or complete the verification check, then submit again. If this keeps happening, refresh the page.",
+      });
+      return;
+    }
+
     try {
       setLoading(true);
       // The server saves the inquiry and sends both emails in one request.
@@ -49,8 +100,14 @@ export default function InquiryForm() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ...data, website: honeypotRef.current?.value }),
+        body: JSON.stringify({
+          ...data,
+          website: honeypotRef.current?.value,
+          turnstileToken,
+        }),
       });
+      // Tokens are single-use, so get a fresh one for any next submission.
+      window.turnstile?.reset(widgetId.current!);
       if (!inquiry.ok) throw new Error(`Inquiry failed: ${inquiry.status}`);
 
       form.reset({
@@ -93,7 +150,7 @@ export default function InquiryForm() {
             tabIndex={-1}
             autoComplete="off"
             aria-hidden="true"
-            className="hidden"
+            hidden // the attribute (not a class) keeps space-y-6 from adding a gap above the first field
           />
           <FormField
             control={form.control}
@@ -239,6 +296,15 @@ export default function InquiryForm() {
               details, please refer to our full privacy policy.
             </p>
           </div>
+          <div
+            ref={turnstileRef}
+            hidden={!showTurnstile}
+            className="flex lg:justify-end justify-center"
+          />
+          <Script
+            src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+            onReady={renderTurnstile}
+          />
           <div className="flex items-center lg:justify-end justify-center pt-4">
             <Button
               type="submit"

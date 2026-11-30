@@ -30,6 +30,25 @@ const CATEGORIES = [
   "Book a Tour",
 ];
 
+// Cloudflare Turnstile: rejects scripted submissions that bypass the real form.
+async function isHuman(token: unknown) {
+  if (!process.env.TURNSTILE_SECRET_KEY) {
+    console.error("TURNSTILE_SECRET_KEY is not set; every inquiry is rejected");
+  }
+  if (typeof token !== "string" || !token) return false;
+  const res = await fetch(
+    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    {
+      method: "POST",
+      body: new URLSearchParams({
+        secret: process.env.TURNSTILE_SECRET_KEY ?? "",
+        response: token,
+      }),
+    }
+  );
+  return (await res.json()).success === true;
+}
+
 // Admin only: returns parents' personal data.
 export async function GET(request: NextRequest) {
   if (!isAdmin(request)) {
@@ -125,6 +144,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { message: "Invalid submission" },
         { status: 400 }
+      );
+    }
+    if (!(await isHuman(body.turnstileToken))) {
+      return NextResponse.json(
+        { message: "Verification failed" },
+        { status: 403 }
       );
     }
     const inquiry = parsed.data;
