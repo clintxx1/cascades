@@ -219,6 +219,7 @@ export default function InquiryForm() {
                 <FormControl>
                   <Input
                     {...field}
+                    autoComplete="name"
                     placeholder="Full Name"
                     className="w-full lg:text-[20px] lg:leading-[36px] leading-8"
                   />
@@ -236,6 +237,7 @@ export default function InquiryForm() {
                 <FormControl>
                   <Input
                     type="email"
+                    autoComplete="email"
                     {...field}
                     placeholder="Email"
                     className="w-full lg:text-[20px] lg:leading-[36px] leading-8"
@@ -254,6 +256,8 @@ export default function InquiryForm() {
                 <FormControl>
                   <Input
                     {...field}
+                    type="tel"
+                    autoComplete="tel"
                     placeholder="Contact Number"
                     className="w-full lg:text-[20px] lg:leading-[36px] leading-8"
                   />

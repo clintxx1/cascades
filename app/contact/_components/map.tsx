@@ -16,6 +16,8 @@ export function SchoolMap() {
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
+    // Page scrolls inside a div (app/template.tsx), so Maps' default would grab every scroll/swipe.
+    gestureHandling: "cooperative",
   };
   const center = useMemo(
     () => ({ lat: 14.571496151213093, lng: 121.03720532944776 }),

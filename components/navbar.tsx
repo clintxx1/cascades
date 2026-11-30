@@ -65,19 +65,19 @@ export default function Navbar() {
   ListItem.displayName = "ListItem";
 
   return (
-    <header className="m-auto w-[calc(100%_-_3rem)] lg:w-[calc(100%_-_16rem)] pb-6 relative z-50">
+    <header className="m-auto w-[calc(100%_-_3rem)] xl:w-[calc(100%_-_16rem)] pb-6 relative z-50">
       {collapsed ? (
         <MobileNavbar open={collapsed} setIsOpen={setCollapse} />
       ) : null}
       <div className="justify-between flex items-center ">
-        <div className={`flex-shrink-0 py-3 lg:block lg:py-5`}>
+        <div className={`flex-shrink-0 py-3 xl:block xl:py-5`}>
           <Link href={"/"}>
             <Image
               src={
                 "https://ik.imagekit.io/cascades/cascades/Cascades%20School.png?updatedAt=1717728524956"
               }
               alt="cascades logo"
-              className="customImage flex-shrink-0 hidden lg:block"
+              className="customImage flex-shrink-0 hidden xl:block"
               width={345}
               height={89}
               priority={true}
@@ -85,7 +85,7 @@ export default function Navbar() {
             <Image
               src={"https://ik.imagekit.io/cascades/header_logo_large.png"}
               alt="cascades logo"
-              className="block flex-shrink-0 h-12 w-12 lg:hidden object-contain"
+              className="block flex-shrink-0 h-12 w-12 xl:hidden object-contain"
               width={1272}
               height={1209}
               priority={true}
@@ -94,9 +94,9 @@ export default function Navbar() {
         </div>
         <div>
           <div
-            className={`mt-8 hidden lg:flex items-center justify-center pb-3 lg:mt-0 lg:pb-0`}
+            className={`mt-8 hidden xl:flex items-center justify-center pb-3 xl:mt-0 xl:pb-0`}
           >
-            <div className="items-center justify-center space-y-8 lg:flex lg:space-x-6 lg:space-y-0">
+            <div className="items-center justify-center space-y-8 xl:flex xl:space-x-6 xl:space-y-0">
               <NavigationMenu>
                 <NavigationMenuList>
                   <NavigationMenuItem>
@@ -223,7 +223,7 @@ export default function Navbar() {
               </NavigationMenu>
             </div>
           </div>
-          <div className="lg:hidden">
+          <div className="xl:hidden">
             <Button onClick={() => setCollapse(!collapsed)} variant={"ghost"}>
               {collapsed ? null : <AlignJustify size={30} />}
             </Button>
