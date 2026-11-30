@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { Form as PrismaForm } from "@prisma/client";
+import { isAdmin } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
+  if (!isAdmin(req)) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const body = await req.json();
     const formData = body.data as PrismaForm[];

@@ -1,5 +1,4 @@
 "use client";
-import AuthGuard from "./_components/authGuard";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -155,95 +154,94 @@ export default function Admin() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.clear();
+  const handleLogout = async () => {
+    await fetch("/api/admin", { method: "DELETE" }).catch(() => {});
     setIsOpen(false);
     window.location.reload();
   };
   return (
-    <section className="w-full h-full overflow-auto">
-      <AuthGuard>
-        <div className="flex items-center justify-between">
-          <Link href={"/"}>
-            <div className="flex items-center md:gap-4 gap-2 md:text-base text-sm">
-              <MoveLeftIcon className="md:h-7 md:w-7 h-5 w-5" />
-              <p>Back to Home</p>
-            </div>
-          </Link>
-          <Button variant="secondary" onClick={() => setIsOpen(true)}>
-            <div className="flex items-center md:gap-3 gap-1 md:text-base text-sm">
-              <p>Logout</p>
-              <Power className="h-4 w-4" />
-            </div>
-          </Button>
-        </div>
-        <div className="font-semibold lg:text-[42px] text-3xl text-crystalBlue">
-          <p>Cascades Admin Section</p>
-        </div>
-        <div className="text-darkLiver text-3xl font-bold flex items-center lg:justify-between justify-end">
-          <p className="hidden lg:block">Form Table</p>
-          <Button
-            onClick={handleExport}
-            disabled={isExporting || !formList.length}
-          >
-            {isExporting ? (
-              <div className="flex items-center justify-center gap-3">
-                <Loader2 className="animate-spin" />
-                <p>Exporting...</p>
-              </div>
-            ) : (
-              <p>Export Excel</p>
-            )}
-          </Button>
-        </div>
-        <div className="flex lg:items-end lg:flex-row flex-col gap-4 px-2 lg:px-0">
-          <div className="w-full lg:w-auto">
-            <label htmlFor="search" className="text-sm">
-              Search:
-            </label>
-            <div className="flex items-center relative pt-1">
-              <Search className="absolute left-3 h-5 w-5" />
-              <Input
-                name="search"
-                className="pl-10 py-2 w-full focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-                placeholder="Search by Name"
-                onChange={handleSearch}
-                defaultValue={search}
-              />
-            </div>
+    <section className="w-full h-full overflow-auto space-y-8">
+      <div className="flex items-center justify-between">
+        <Link href={"/"}>
+          <div className="flex items-center md:gap-4 gap-2 md:text-base text-sm">
+            <MoveLeftIcon className="md:h-7 md:w-7 h-5 w-5" />
+            <p>Back to Home</p>
           </div>
-          <div className="flex items-end gap-4 w-full">
-            <div className="w-full lg:w-auto">
-              <label htmlFor="filter" className="text-sm">
-                Filter by Branch:
-              </label>
-              <Select
-                name="filter"
-                defaultValue={branch}
-                onValueChange={handleFilterByBranchChange}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select branch" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="None">None</SelectItem>
-                  <SelectItem value="Preschool: Mandaluyong">
-                    Preschool: Mandaluyong
-                  </SelectItem>
-                  <SelectItem value="Elementary: Mandaluyong">
-                    Elementary: Mandaluyong
-                  </SelectItem>
-                  <SelectItem value="Preschool: Silang Cavite">
-                    Preschool: Silang Cavite
-                  </SelectItem>
-                  <SelectItem value="Preschool: Tomas Morato, Quezon City">
-                    Preschool: Tomas Morato, Quezon City
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+        </Link>
+        <Button variant="secondary" onClick={() => setIsOpen(true)}>
+          <div className="flex items-center md:gap-3 gap-1 md:text-base text-sm">
+            <p>Logout</p>
+            <Power className="h-4 w-4" />
+          </div>
+        </Button>
+      </div>
+      <div className="font-semibold lg:text-[42px] text-3xl text-crystalBlue">
+        <p>Cascades Admin Section</p>
+      </div>
+      <div className="text-darkLiver text-3xl font-bold flex items-center lg:justify-between justify-end">
+        <p className="hidden lg:block">Form Table</p>
+        <Button
+          onClick={handleExport}
+          disabled={isExporting || !formList.length}
+        >
+          {isExporting ? (
+            <div className="flex items-center justify-center gap-3">
+              <Loader2 className="animate-spin" />
+              <p>Exporting...</p>
             </div>
-            {/* TODO: Uncomment when needed and add pagination */}
-            {/* <div className="w-full lg:w-auto">
+          ) : (
+            <p>Export Excel</p>
+          )}
+        </Button>
+      </div>
+      <div className="flex lg:items-end lg:flex-row flex-col gap-4 px-2 lg:px-0">
+        <div className="w-full lg:w-auto">
+          <label htmlFor="search" className="text-sm">
+            Search:
+          </label>
+          <div className="flex items-center relative pt-1">
+            <Search className="absolute left-3 h-5 w-5" />
+            <Input
+              name="search"
+              className="pl-10 py-2 w-full focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              placeholder="Search by Name"
+              onChange={handleSearch}
+              defaultValue={search}
+            />
+          </div>
+        </div>
+        <div className="flex items-end gap-4 w-full">
+          <div className="w-full lg:w-auto">
+            <label htmlFor="filter" className="text-sm">
+              Filter by Branch:
+            </label>
+            <Select
+              name="filter"
+              defaultValue={branch}
+              onValueChange={handleFilterByBranchChange}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select branch" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="None">None</SelectItem>
+                <SelectItem value="Preschool: Mandaluyong">
+                  Preschool: Mandaluyong
+                </SelectItem>
+                <SelectItem value="Elementary: Mandaluyong">
+                  Elementary: Mandaluyong
+                </SelectItem>
+                <SelectItem value="Preschool: Silang Cavite">
+                  Preschool: Silang Cavite
+                </SelectItem>
+                <SelectItem value="Preschool: Tomas Morato, Quezon City">
+                  Preschool: Tomas Morato, Quezon City
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {/* TODO: Uncomment when needed and add pagination */}
+          {/* <div className="w-full lg:w-auto">
               <label htmlFor="limit" className="text-sm">Limit</label>
               <Select name="limit" defaultValue={limit.toString()} onValueChange={handleLimitChange}>
                 <SelectTrigger >
@@ -257,44 +255,43 @@ export default function Admin() {
                 </SelectContent>
               </Select>
             </div> */}
-            <div className="w-full lg:w-auto">
-              <label htmlFor="order" className="text-sm">
-                Sort by:
-              </label>
-              <Select
-                name="order"
-                defaultValue={orderBy.toString()}
-                onValueChange={handleSortByChange}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select limit" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="desc">Latest</SelectItem>
-                  <SelectItem value="asc">Oldest</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="w-full lg:w-auto">
+            <label htmlFor="order" className="text-sm">
+              Sort by:
+            </label>
+            <Select
+              name="order"
+              defaultValue={orderBy.toString()}
+              onValueChange={handleSortByChange}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select limit" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="desc">Latest</SelectItem>
+                <SelectItem value="asc">Oldest</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
-        <TableData data={formList} />
-        <Dialog open={isOpen}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Logout</DialogTitle>
-              <DialogDescription>
-                Are you sure you want to logout?
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant={"secondary"} onClick={() => setIsOpen(false)}>
-                No
-              </Button>
-              <Button onClick={handleLogout}>Yes</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </AuthGuard>
+      </div>
+      <TableData data={formList} />
+      <Dialog open={isOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Logout</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to logout?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant={"secondary"} onClick={() => setIsOpen(false)}>
+              No
+            </Button>
+            <Button onClick={handleLogout}>Yes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

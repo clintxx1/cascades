@@ -1,10 +1,41 @@
 import prisma from "@/lib/db";
+import { isAdmin } from "@/lib/auth";
+import { InquirySchema } from "@/lib/inquiry";
+import { getInquiryHTML } from "@/components/emails/InquiryConfirmation";
+import { getContactFormHTML } from "@/components/emails/ContactForm";
 import { Prisma } from "@prisma/client";
-import { revalidatePath } from "next/cache";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { Resend } from "resend";
+import moment from "moment";
 
 export const dynamic = "force-dynamic";
-export async function GET(request: Request) {
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+// Maps each branch (matching the values in the contact form's branch dropdown)
+// to the inbox that should receive its inquiries. Also the server-side
+// allow-list: submissions for any other branch are rejected.
+const BRANCH_EMAIL_MAP: Record<string, string> = {
+  "Preschool: Mandaluyong": "cascadesinternational@gmail.com",
+  "Elementary: Mandaluyong": "cascadeshiraya.admission@gmail.com",
+  "Preschool: Silang Cavite": "admissionsilang@cascades.ph",
+  "Preschool: Tomas Morato, Quezon City": "cascadeshiraya.admission@gmail.com",
+};
+
+// Must match the category options in the contact form.
+const CATEGORIES = [
+  "General Inquiry",
+  "Programs Offered",
+  "Admissions",
+  "Book a Tour",
+];
+
+// Admin only: returns parents' personal data.
+export async function GET(request: NextRequest) {
+  if (!isAdmin(request)) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
 
@@ -70,16 +101,85 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+// Public: the contact form submits here. Everything except the six form fields
+// is set on the server so callers can't forge it.
+export async function POST(request: NextRequest) {
   try {
-    const data = await request.json();
-    await prisma.form.create({ data });
-    revalidatePath("/contact");
+    const body = await request.json();
+
+    // Honeypot: the field is hidden from people, so only bots fill it in.
+    // Pretend success so they don't retry.
+    if (body?.website) {
+      return NextResponse.json(
+        { message: "Form created successfully" },
+        { status: 200 }
+      );
+    }
+
+    const parsed = InquirySchema.safeParse(body);
+    if (
+      !parsed.success ||
+      !Object.hasOwn(BRANCH_EMAIL_MAP, parsed.data.branch) ||
+      !CATEGORIES.includes(parsed.data.categories)
+    ) {
+      return NextResponse.json(
+        { message: "Invalid submission" },
+        { status: 400 }
+      );
+    }
+    const inquiry = parsed.data;
+
+    const now = moment().utcOffset(480); // Philippine time; Vercel runs in UTC
+    const date = now.format("LL");
+    const time = now.format("hh:mm a");
+    const url = new URL("/contact", request.url).toString();
+    // shortcut: two submissions in the same instant can get the same entry_id; fine at this volume.
+    const last = await prisma.form.aggregate({ _max: { entry_id: true } });
+    const entry_id = (last._max.entry_id ?? 0) + 1;
+
+    // Save first so an email failure (e.g. Resend quota) never loses an inquiry.
+    await prisma.form.create({
+      data: {
+        ...inquiry,
+        date,
+        time,
+        entry_id,
+        url,
+        form_name: "Contact Form",
+      },
+    });
+
+    const details = { ...inquiry, email: inquiry.from_email };
+    const { error } = await resend.batch.send([
+      {
+        from: `"Cascades School Inc" <${process.env.EMAIL_USER}>`,
+        to: [inquiry.from_email],
+        subject: "Thank you for your submission",
+        html: await getInquiryHTML(details),
+      },
+      {
+        from: `"Cascades School Inc" <${process.env.EMAIL_USER}>`,
+        to: [BRANCH_EMAIL_MAP[inquiry.branch]],
+        subject: "Contact Form - New Submission",
+        html: await getContactFormHTML({
+          ...details,
+          url,
+          date,
+          time,
+          entry_id: String(entry_id),
+        }),
+      },
+    ]);
+    if (error) {
+      console.error(`Inquiry #${entry_id} saved but email failed:`, error);
+    }
+
     return NextResponse.json(
       { message: "Form created successfully" },
       { status: 200 }
     );
   } catch (error) {
+    console.error("Error creating inquiry:", error);
     return NextResponse.json(
       { message: "Error creating data" },
       { status: 500 }

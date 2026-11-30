@@ -15,7 +15,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import jwt from "jsonwebtoken";
 import { HomeIcon, Loader, Lock } from "lucide-react";
 import Link from "next/link";
 import { LazyImage } from "@/components/ui/lazy-image";
@@ -41,37 +40,28 @@ const AuthGuard = ({ children }: { children: React.ReactNode }) => {
     },
   });
 
+  // The passkey check and session cookie live on the server (/api/admin).
   useEffect(() => {
-    const token = localStorage.getItem("cascadesPassKeyToken");
-    const secretKey = process.env.NEXT_PUBLIC_SECRET_KEY;
-
-    if (token && secretKey) {
-      try {
-        const decoded = jwt.verify(token, secretKey) as jwt.JwtPayload;
-        if (decoded && Date.now() / 1000 < decoded.exp!) {
-          setIsAuthenticated(true);
-        } else {
-          localStorage.removeItem("cascadesPassKeyToken");
-        }
-      } catch (err) {
-        console.error("Token verification failed:", err);
-        localStorage.removeItem("cascadesPassKeyToken");
-        setIsAuthenticated(false);
-      }
-    }
-    setIsLoading(false);
+    fetch("/api/admin")
+      .then((res) => setIsAuthenticated(res.ok))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setIsLoading(false));
   }, []);
 
   const handleSubmit = async (data: z.infer<typeof FormSchema>) => {
-    const secretKey = process.env.NEXT_PUBLIC_SECRET_KEY as string;
-
-    if (data.passkey === process.env.NEXT_PUBLIC_HASHED_PASSKEY) {
-      const expiryTime = Math.floor(Date.now() / 1000) + 8 * 60 * 60; // 8 hours from now
-      const token = jwt.sign({ exp: expiryTime }, secretKey);
-      localStorage.setItem("cascadesPassKeyToken", token);
-      setIsAuthenticated(true);
-    } else {
-      setError("Incorrect passkey. Please try again.");
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (res.ok) {
+        setIsAuthenticated(true);
+      } else {
+        setError("Incorrect passkey. Please try again.");
+      }
+    } catch {
+      setError("Could not reach the server. Please try again.");
     }
   };
 
@@ -85,7 +75,7 @@ const AuthGuard = ({ children }: { children: React.ReactNode }) => {
   }
 
   if (isAuthenticated) {
-    return <div className="space-y-8">{children}</div>;
+    return <>{children}</>;
   }
 
   return (

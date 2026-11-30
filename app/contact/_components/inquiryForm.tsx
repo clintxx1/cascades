@@ -21,45 +21,13 @@ import { toast } from "@/components/ui/use-toast";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import moment from "moment";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
-const FormSchema = z.object({
-  branch: z
-    .string({
-      required_error: "Please select a branch.",
-    })
-    .min(1),
-  categories: z
-    .string({
-      required_error: "Please select a category.",
-    })
-    .min(1),
-  name: z
-    .string({
-      required_error: "Please enter a name.",
-    })
-    .min(1),
-  from_email: z
-    .string({
-      required_error: "Please enter an email address.",
-    })
-    .email()
-    .min(1),
-  contact: z
-    .string({
-      required_error: "Please enter a contact number.",
-    })
-    .min(1),
-  message: z
-    .string({
-      required_error: "Please enter add a message.",
-    })
-    .min(1),
-});
+import { InquirySchema as FormSchema } from "@/lib/inquiry";
 
 export default function InquiryForm() {
   const [loading, setLoading] = useState<boolean>(false);
+  const honeypotRef = useRef<HTMLInputElement>(null);
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
     defaultValues: {
@@ -72,76 +40,31 @@ export default function InquiryForm() {
     },
   });
 
-  const getEntryId = async () => {
-    const formEntry = await fetch("/api/form", {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-      },
-    });
-    const { data } = await formEntry.json();
-
-    if (!data.length) return 1;
-
-    return data[0].entry_id + 1;
-  };
-
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
     try {
       setLoading(true);
-      const date = moment().format("LL");
-      const time = moment().format("hh:mm a");
-      const entry_id = await getEntryId();
-      const payload = {
-        ...data,
-        date,
-        time,
-        entry_id,
-        url: `${window.location.href}`,
-        form_name: "Contact Form",
-      };
-
-      /* SENDGRID */
-      const email = await fetch("/api/send-email", {
+      // The server saves the inquiry and sends both emails in one request.
+      const inquiry = await fetch("/api/form", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...data, website: honeypotRef.current?.value }),
       });
+      if (!inquiry.ok) throw new Error(`Inquiry failed: ${inquiry.status}`);
 
-      /* EMAILJS */
-      // const res = await emailjs.send(
-      //   process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID as string,
-      //   process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID as string,
-      //   payload,
-      //   process.env.NEXT_PUBLIC_EMAILJS_USER_ID as string
-      // );
-
-      if (email.status === 200) {
-        const inquiry = await fetch("/api/form", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        });
-
-        if (inquiry.status === 200) {
-          form.reset({
-            branch: "",
-            categories: "",
-            name: "",
-            from_email: "",
-            contact: "",
-            message: "",
-          });
-          toast({
-            title: "Contact Form",
-            description: "Inquiry submitted successfully",
-          });
-        }
-      }
+      form.reset({
+        branch: "",
+        categories: "",
+        name: "",
+        from_email: "",
+        contact: "",
+        message: "",
+      });
+      toast({
+        title: "Contact Form",
+        description: "Inquiry submitted successfully",
+      });
       setLoading(false);
     } catch (error) {
       console.log(error);
@@ -162,6 +85,16 @@ export default function InquiryForm() {
           className="w-full space-y-6"
           id="myForm"
         >
+          {/* Honeypot for spam bots; hidden from people and screen readers. */}
+          <input
+            ref={honeypotRef}
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
           <FormField
             control={form.control}
             name="categories"

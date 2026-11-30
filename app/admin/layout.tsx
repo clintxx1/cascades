@@ -1,6 +1,7 @@
 import { lato } from "@/lib/fonts";
 import { Loader } from "lucide-react";
 import React, { Suspense } from "react";
+import AuthGuard from "./_components/authGuard";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,7 +16,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </div>
         }
       >
-        {children}
+        {/* Guarding here means the page (and its data fetches) only mounts after login. */}
+        <AuthGuard>{children}</AuthGuard>
       </Suspense>
     </div>
   );
